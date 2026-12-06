@@ -28,7 +28,7 @@ Then in OpenIDEA: **Settings › Plugins › Reload**. On first load it asks for
 
 ## Usage
 
-1. Install the server into the project interpreter: `pip install django-orm-lsp` (or `pip install git+https://github.com/zenon/django-orm-lsp`).
+1. Install the server into the project interpreter: `pip install django-orm-lsp` (or `pip install git+https://github.com/DUO-1080/django-orm-lsp`).
 2. Open a Django project and run **Django: Configure ORM LSP**.
 3. Reload the plugin or reopen the project; opening a Python file now gives relation completions.
 4. Saving `models.py` rebuilds the index automatically; **Django: Refresh ORM index** forces it.

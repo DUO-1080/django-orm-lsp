@@ -17,7 +17,7 @@ General-purpose Python language servers (Pyright and friends) cannot see relatio
 ```bash
 pip install django-orm-lsp          # from PyPI
 # or straight from this repository:
-pip install git+https://github.com/zenon/django-orm-lsp
+pip install git+https://github.com/DUO-1080/django-orm-lsp
 ```
 
 Requires Python >= 3.8. After installation the project venv has a `django-orm-lsp` executable and `python -m django_orm_lsp` works.
