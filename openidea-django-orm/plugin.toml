@@ -1,0 +1,40 @@
+id = "zenon.django-orm-lsp"
+name = "Django ORM LSP"
+version = "0.1.0"
+description = "为 django-orm-lsp 提供项目检测、配置引导、状态与索引刷新。检测 manage.py / venv，把 [languageServers.django-orm-lsp] 写入项目 .openidea/settings.toml（先备份），并可刷新 LSP 索引。"
+authors = ["Zenon"]
+license = "MIT"
+change-notes = "0.1.0 — 首个版本：Configure / Refresh / Status 三个命令与状态栏项。"
+categories = ["frameworks", "tools"]
+icon = "icon.svg"
+engines.openidea = "^1.9"
+wasm = "dist/plugin.wasm"
+activation = ["on-command:*"]
+
+[capabilities]
+required = ["project.read", "project.write", "lsp:django-orm-lsp"]
+
+[contributes.settings]
+title = "Django ORM LSP"
+schema = "settings.schema.json"
+
+[[contributes.commands]]
+id = "configure"
+title = "Django: Configure ORM LSP"
+category = "Django"
+
+[[contributes.commands]]
+id = "refresh"
+title = "Django: Refresh ORM index"
+category = "Django"
+
+[[contributes.commands]]
+id = "status"
+title = "Django: Show ORM LSP status"
+category = "Django"
+
+[[contributes.statusBar]]
+id = "django-orm"
+text = "Django ORM"
+tooltip = "django-orm-lsp：点击查看状态；命令面板里有 Configure / Refresh"
+command = "status"

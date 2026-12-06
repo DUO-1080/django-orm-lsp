@@ -1,0 +1,23 @@
+[package]
+name = "openidea-django-orm"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# 独立插件工程：不要被上层仓库的 workspace 收编；vendor 里的 SDK 自带 workspace。
+[workspace]
+exclude = ["vendor/openidea-plugin"]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+openidea-plugin = { path = "vendor/openidea-plugin" }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+codegen-units = 1
+panic = "abort"

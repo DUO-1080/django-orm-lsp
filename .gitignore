@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+openidea-django-orm/target/
+openidea-django-orm/dist/
+.DS_Store

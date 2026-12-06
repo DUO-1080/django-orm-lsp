@@ -1,0 +1,10 @@
+{
+  "properties": {
+    "pythonInterpreter": {
+      "type": "string",
+      "title": "Python 解释器（可选）",
+      "description": "覆盖自动探测；留空则依次尝试项目根的 .venv / venv / env / .env，最后回退 python3。",
+      "default": ""
+    }
+  }
+}

@@ -1,0 +1,9 @@
+# For the l0ng-ai/openidea-plugins repository: plugins/zenon.django-orm-lsp.toml
+# Adjust repository / package URL to your GitHub account; sha256 must match the released package.
+repository = "https://github.com/zenon/django-orm-lsp"
+suggest = ["manage.py"]
+
+[[versions]]
+version = "0.1.0"
+package = "https://github.com/zenon/django-orm-lsp/releases/download/v0.1.0/zenon.django-orm-lsp-0.1.0.oiplugin"
+sha256 = "3662c25e560e322c0cdcbdb090626cc743b496d56ba384e9d4db745598d460bc"
