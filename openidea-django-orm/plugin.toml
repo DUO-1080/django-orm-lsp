@@ -1,10 +1,10 @@
 id = "zenon.django-orm-lsp"
 name = "Django ORM LSP"
-version = "0.1.0"
+version = "0.1.1"
 description = "为 django-orm-lsp 提供项目检测、配置引导、状态与索引刷新。检测 manage.py / venv，把 [languageServers.django-orm-lsp] 写入项目 .openidea/settings.toml（先备份），并可刷新 LSP 索引。"
 authors = ["Zenon"]
 license = "MIT"
-change-notes = "0.1.0 — 首个版本：Configure / Refresh / Status 三个命令与状态栏项。"
+change-notes = "0.1.1 — structural TOML merge for Configure (fixes duplicate table when the existing [languageServers.django-orm-lsp] header has an inline comment); invalid settings files are rejected instead of overwritten.\n0.1.0 — 首个版本：Configure / Refresh / Status 三个命令与状态栏项。"
 categories = ["frameworks", "tools"]
 icon = "icon.svg"
 engines.openidea = "^1.9"

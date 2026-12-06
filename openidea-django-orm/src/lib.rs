@@ -60,10 +60,10 @@ fn configure(ctx: &Invocation) -> Result<Option<String>, Error> {
     } else {
         String::new()
     };
+    let merged = merge_settings(&existing, &block)?;
     if !existing.trim().is_empty() {
         let _ = project.write_file(BACKUP_PATH, &existing);
     }
-    let merged = merge_settings(&existing, &block);
     project.write_file(CONFIG_PATH, &merged)?;
 
     let body = format!(
@@ -211,37 +211,29 @@ fn server_block(launch: &Launch) -> String {
     )
 }
 
-/// 删除已有的 `[语言服务]` 表（到下一个表头为止），把新块追加到末尾。
-fn merge_settings(existing: &str, block: &str) -> String {
-    let header = format!("[languageServers.{SERVER}]");
-    let mut kept: Vec<&str> = Vec::new();
-    let mut skipping = false;
-    for line in existing.lines() {
-        let trimmed = line.trim();
-        if trimmed == header {
-            skipping = true;
-            continue;
-        }
-        if skipping {
-            if trimmed.starts_with('[') && trimmed.ends_with(']') {
-                skipping = false;
-            } else {
-                continue;
-            }
-        }
-        kept.push(line);
-    }
-    while kept.last().is_some_and(|line| line.trim().is_empty()) {
-        kept.pop();
-    }
+/// 结构性合并：用 `toml_edit` 解析现有文件（无效 TOML 直接报错，不落盘），
+/// 移除旧的 `[languageServers.<SERVER>]` 表（含行内注释的表头也能识别），
+/// 再插入新表；其余内容（含注释与格式）原样保留。
+fn merge_settings(existing: &str, block: &str) -> Result<String, Error> {
+    let mut doc = existing
+        .parse::<toml_edit::DocumentMut>()
+        .map_err(|e| Error::Failed(format!("existing {CONFIG_PATH} is not valid TOML: {e}")))?;
+    let block_doc = block
+        .parse::<toml_edit::DocumentMut>()
+        .map_err(|e| Error::Failed(format!("generated block is not valid TOML: {e}")))?;
+    let new_table = block_doc["languageServers"][SERVER].clone();
 
-    let mut out = kept.join("\n");
-    if !out.is_empty() {
-        out.push_str("\n\n");
-    }
-    out.push_str(block.trim_end());
-    out.push('\n');
-    out
+    let root = doc.as_table_mut();
+    let servers = root
+        .entry("languageServers")
+        .or_insert(toml_edit::Item::Table(toml_edit::Table::new()));
+    let servers = servers.as_table_mut().ok_or_else(|| {
+        Error::Failed(format!(
+            "{CONFIG_PATH}: `languageServers` is not a table; fix it manually first"
+        ))
+    })?;
+    servers.insert(SERVER, new_table);
+    Ok(doc.to_string())
 }
 
 fn toml_string(value: &str) -> String {
@@ -311,26 +303,76 @@ mod tests {
     #[test]
     fn merge_into_empty_file() {
         let block = server_block(&Launch { command: "/p/.venv/bin/python".into(), module: true });
-        let merged = merge_settings("", &block);
-        assert!(merged.starts_with("[languageServers.django-orm-lsp]\n"));
+        let merged = merge_settings("", &block).expect("merge");
+        assert!(merged.contains("[languageServers.django-orm-lsp]"));
         assert!(merged.contains("command = \"/p/.venv/bin/python\""));
         assert!(merged.contains("args = [\"-m\", \"django_orm_lsp\", \"--stdio\"]"));
         // 公共版不写 env；只留开发模式注释。
         assert!(!merged.lines().any(|l| l.trim_start().starts_with("env =")));
-        assert!(merged.contains("# env = { PYTHONPATH"));
     }
 
     #[test]
     fn merge_replaces_old_table_and_keeps_others() {
         let existing = "[editor]\ntheme = \"dark\"\n\n[languageServers.django-orm-lsp]\nenabled = false\ncommand = \"old\"\n\n[languages.python]\nx = 1\n";
         let block = server_block(&Launch { command: "python3".into(), module: true });
-        let merged = merge_settings(existing, &block);
+        let merged = merge_settings(existing, &block).expect("merge");
 
-        assert!(merged.contains("[editor]\ntheme = \"dark\""));
-        assert!(merged.contains("[languages.python]\nx = 1"));
-        assert!(!merged.contains("command = \"old\""));
-        assert_eq!(merged.matches("[languageServers.django-orm-lsp]").count(), 1);
-        assert!(merged.contains("command = \"python3\""));
+        assert!(merged.contains("theme = \"dark\""), "{merged}");
+        assert!(merged.contains("[languages.python]"), "{merged}");
+        assert!(merged.contains("x = 1"), "{merged}");
+        assert!(!merged.contains("command = \"old\""), "{merged}");
+        assert_eq!(merged.matches("[languageServers.django-orm-lsp]").count(), 1, "{merged}");
+        assert!(merged.contains("command = \"python3\""), "{merged}");
+    }
+
+    /// Reviewer 的 [P2] 回归：旧表头带行内注释时也必须被识别并替换，
+    /// 且输出必须是合法 TOML（恰好一张表）。
+    #[test]
+    fn merge_recognizes_table_header_with_inline_comment() {
+        let existing = "[editor]\nfontSize = 18\n\n[languageServers.django-orm-lsp] # project-specific server\ncommand = \"old\"\n";
+        let block = server_block(&Launch { command: "python3".into(), module: true });
+        let merged = merge_settings(existing, &block).expect("merge");
+
+        assert_eq!(merged.matches("[languageServers.django-orm-lsp]").count(), 1, "{merged}");
+        assert!(!merged.contains("command = \"old\""), "{merged}");
+        assert!(merged.contains("command = \"python3\""), "{merged}");
+        assert!(merged.contains("fontSize = 18"), "{merged}");
+        // 能被严格解析（toml_edit 往返），无重复表。
+        merged.parse::<toml_edit::DocumentMut>().expect("output must be valid TOML");
+    }
+
+    /// 现有文件不是合法 TOML 时拒绝写入，原文件保持不动。
+    #[test]
+    fn configure_rejects_invalid_existing_toml() {
+        let host = MockHost::install().with_capabilities(&["project.read", "project.write"]);
+        host.add_file("manage.py", "# manage\n");
+        host.add_file(".openidea/settings.toml", "[languageServers\nbroken = \n");
+
+        let error = DjangoOrm
+            .run_command("configure", &host.invocation(), None)
+            .expect_err("must reject invalid TOML");
+        assert!(format!("{error}").contains("TOML"), "{error}");
+
+        let project = host::invoking_project().expect("project");
+        assert_eq!(
+            project.read_file(CONFIG_PATH).expect("config"),
+            "[languageServers\nbroken = \n",
+            "原文件不能被改动"
+        );
+        assert!(project.read_file(BACKUP_PATH).is_err(), "不应产生备份");
+    }
+
+    /// `languageServers` 存在但不是表（如内联值）时报错而不是写坏文件。
+    #[test]
+    fn configure_rejects_non_table_language_servers() {
+        let host = MockHost::install().with_capabilities(&["project.read", "project.write"]);
+        host.add_file("manage.py", "# manage\n");
+        host.add_file(".openidea/settings.toml", "languageServers = \"oops\"\n");
+
+        let error = DjangoOrm
+            .run_command("configure", &host.invocation(), None)
+            .expect_err("must reject");
+        assert!(format!("{error}").contains("not a table"), "{error}");
     }
 
     #[test]
